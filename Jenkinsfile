@@ -8,9 +8,9 @@ pipeline {
     }
 
     environment {
-        AWS_REGION = 'ap-south-1'
-        AWS_DEFAULT_REGION = 'ap-south-1'
-        ECR_REPOSITORY = 'auditpilot'
+        AWS_REGION = 'ap-southeast-2'
+        AWS_DEFAULT_REGION = 'ap-southeast-2'
+        REPO = 'auditpilot'
     }
 
     stages {
@@ -37,7 +37,7 @@ pipeline {
                         returnStdout: true
                     ).trim()
                     env.ECR_REGISTRY = "${env.AWS_ACCOUNT_ID}.dkr.ecr.${env.AWS_REGION}.amazonaws.com"
-                    env.IMAGE = "${env.ECR_REGISTRY}/${env.ECR_REPOSITORY}"
+                    env.IMAGE = "${env.ECR_REGISTRY}/${env.REPO}"
                 }
             }
         }
