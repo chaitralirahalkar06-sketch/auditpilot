@@ -14,7 +14,7 @@ from ..tools.audit_tools import DEFAULT_DATA_DIR
 from ..tools.audit_tools import check_trial_balance as _check_trial_balance
 from ..tools.audit_tools import load_ledger as _load_ledger
 
-MODEL = "gemini-3.1-flash-lite"
+MODEL = "gemini-3.5-flash-lite"
 DATA_DIR = DEFAULT_DATA_DIR
 EXPECTED_LEDGER_ROWS = 6_000
 FISCAL_START = "2025-04-01"
