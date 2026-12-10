@@ -49,6 +49,7 @@ def test_jenkins_pipeline_tests_then_pushes_and_deploys_from_main() -> None:
     assert "docker build --pull --target runtime" in jenkinsfile
     assert "docker push \"$IMAGE:$BUILD_NUMBER\"" in jenkinsfile
     assert "bash scripts/deploy_remote.sh" in jenkinsfile
-    assert "branch 'main'" in jenkinsfile
+    assert "stage('Resolve ECR image')" in jenkinsfile
+    assert "when {" not in jenkinsfile
     assert "withCredentials" not in jenkinsfile
     assert "GOOGLE_API_KEY" not in jenkinsfile
