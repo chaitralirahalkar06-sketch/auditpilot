@@ -7,22 +7,30 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 COPY requirements.txt .
+
 RUN pip install --no-cache-dir -r requirements.txt \
     && useradd --create-home --uid 10001 appuser
 
+
+# Test stage
 FROM base AS test
 
 COPY . .
-RUN python scripts/make_data.py --output-dir /app/data
-RUN mkdir -p /app/docs /app/auditpilot/.adk \
+
+RUN python scripts/make_data.py --output-dir /app/data \
+    && mkdir -p /app/docs /app/auditpilot/.adk \
     && chown -R appuser:appuser /app
 
 USER appuser
+
 CMD ["pytest", "-q"]
 
+
+# Runtime stage
 FROM base AS runtime
 
 COPY . .
+
 RUN python scripts/make_data.py --output-dir /app/data \
     && rm -f /app/data/ground_truth.csv \
     && mkdir -p /app/docs /app/auditpilot/.adk \
@@ -33,4 +41,5 @@ RUN python scripts/make_data.py --output-dir /app/data \
 USER appuser
 
 EXPOSE 8080
+
 CMD ["python", "main.py"]
