@@ -21,6 +21,7 @@ DATA_DIR = DEFAULT_DATA_DIR
 EXPECTED_LEDGER_ROWS = 6_000
 FISCAL_START = "2025-04-01"
 FISCAL_END = "2026-03-31"
+
 LOAD_STATUS_KEY = "intake_load_ledger_status"
 TRIAL_BALANCE_STATUS_KEY = "intake_check_trial_balance_status"
 
@@ -31,10 +32,30 @@ def _record_result(
     status_key: str,
     reasons: list[str],
 ) -> dict[str, Any]:
+    """Save the complete result and status in invocation state."""
+
     status = "FAILED" if reasons else "PASSED"
+
     result["status"] = status
     result["reasons"] = reasons
-    tool_context.state[f"{status_key}:{tool_context.invocation_id}"] = status
+
+    test_name = (
+        "load_ledger"
+        if status_key == LOAD_STATUS_KEY
+        else "check_trial_balance"
+    )
+    result["test"] = test_name
+
+    invocation_id = tool_context.invocation_id
+
+    # Save the status for pipeline control.
+    tool_context.state[f"{status_key}:{invocation_id}"] = status
+
+    # Save the complete tool result for the parent report.
+    tool_context.state[
+        f"{status_key}_result:{invocation_id}"
+    ] = result
+
     return result
 
 
@@ -44,6 +65,8 @@ def _failed_result(
     status_key: str,
     reason: str,
 ) -> dict[str, Any]:
+    """Return a structured failure when a tool cannot load its data."""
+
     return _record_result(
         {
             "test": test,
@@ -58,21 +81,32 @@ def _failed_result(
 
 
 def load_ledger(tool_context: ToolContext) -> dict[str, Any]:
-    """Validate ledger columns, row count, and FY dates using the Phase 2 loader."""
+    """Validate ledger columns, row count, and FY dates."""
+
     try:
         result = _load_ledger(DATA_DIR)
-    except (FileNotFoundError, pd.errors.ParserError, ValueError) as error:
+
+    except (
+        FileNotFoundError,
+        pd.errors.ParserError,
+        ValueError,
+    ) as error:
         return _failed_result(
-            "load_ledger", tool_context, LOAD_STATUS_KEY, str(error)
+            "load_ledger",
+            tool_context,
+            LOAD_STATUS_KEY,
+            str(error),
         )
 
     stats = result["stats"]
     reasons: list[str] = []
+
     row_count = int(stats["rows_loaded"])
 
     if row_count != EXPECTED_LEDGER_ROWS:
         reasons.append(
-            f"Expected {EXPECTED_LEDGER_ROWS} ledger rows; found {row_count}."
+            f"Expected {EXPECTED_LEDGER_ROWS} ledger rows; "
+            f"found {row_count}."
         )
 
     min_date = stats["min_date"]
@@ -82,6 +116,7 @@ def load_ledger(tool_context: ToolContext) -> dict[str, Any]:
         reasons.append(
             "Ledger date range could not be verified because it has no rows."
         )
+
     elif min_date < FISCAL_START or max_date > FISCAL_END:
         reasons.append(
             f"Ledger dates {min_date} through {max_date} fall outside "
@@ -92,14 +127,25 @@ def load_ledger(tool_context: ToolContext) -> dict[str, Any]:
     stats["expected_fiscal_start"] = FISCAL_START
     stats["expected_fiscal_end"] = FISCAL_END
 
-    return _record_result(result, tool_context, LOAD_STATUS_KEY, reasons)
+    return _record_result(
+        result,
+        tool_context,
+        LOAD_STATUS_KEY,
+        reasons,
+    )
 
 
 def check_trial_balance(tool_context: ToolContext) -> dict[str, Any]:
-    """Validate balance equality and ledger-to-trial-balance reconciliation."""
+    """Validate balance equality and ledger reconciliation."""
+
     try:
         result = _check_trial_balance(DATA_DIR)
-    except (FileNotFoundError, pd.errors.ParserError, ValueError) as error:
+
+    except (
+        FileNotFoundError,
+        pd.errors.ParserError,
+        ValueError,
+    ) as error:
         return _failed_result(
             "check_trial_balance",
             tool_context,
@@ -127,18 +173,24 @@ def check_trial_balance(tool_context: ToolContext) -> dict[str, Any]:
 
     if stats["unknown_accounts"]:
         reasons.append(
-            "Trial balance contains account(s) not present in the ledger mapping: "
+            "Trial balance contains account(s) not present "
+            "in the ledger mapping: "
             + ", ".join(stats["unknown_accounts"])
             + "."
         )
 
     return _record_result(
-        result, tool_context, TRIAL_BALANCE_STATUS_KEY, reasons
+        result,
+        tool_context,
+        TRIAL_BALANCE_STATUS_KEY,
+        reasons,
     )
 
 
-def build_intake_agent(model: str | BaseLlm = MODEL) -> LlmAgent:
-    """Build the intake agent with retry handling for temporary API errors."""
+def build_intake_agent(
+    model: str | BaseLlm = MODEL,
+) -> LlmAgent:
+    """Build the intake agent with retry handling."""
 
     if isinstance(model, str):
         configured_model = Gemini(
@@ -153,18 +205,24 @@ def build_intake_agent(model: str | BaseLlm = MODEL) -> LlmAgent:
     return LlmAgent(
         model=configured_model,
         name="intake_agent",
-        description="Validates AuditPilot ledger intake before audit analysis.",
+        description=(
+            "Validates AuditPilot ledger intake before audit analysis."
+        ),
         instruction=(
             "Validate the dataset by calling load_ledger once and then "
             "check_trial_balance once. Always call both tools, even if the "
-            "first reports FAILED. Use only facts and values returned by these "
-            "tools. Never estimate missing values, invent financial records, "
-            "or claim a check passed unless its tool reports PASSED. If either "
-            "tool reports FAILED, return status FAILED and copy its reasons. "
-            "Return only a JSON object with status, reasons, and tool_results "
-            "containing the two tool results. Do not add any other facts."
+            "first reports FAILED. Use only facts and values returned by "
+            "these tools. Never estimate missing values, invent financial "
+            "records, or claim a check passed unless its tool reports PASSED. "
+            "If either tool reports FAILED, return status FAILED and copy "
+            "its reasons. Return only a JSON object with status, reasons, "
+            "and tool_results containing the two tool results. "
+            "Do not add any other facts."
         ),
-        tools=[load_ledger, check_trial_balance],
+        tools=[
+            load_ledger,
+            check_trial_balance,
+        ],
         output_key="data_profile",
     )
 
