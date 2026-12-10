@@ -4,6 +4,16 @@ set -Eeuo pipefail
 : "${AWS_REGION:?AWS_REGION must be set}"
 : "${BUILD_NUMBER:?BUILD_NUMBER must be set}"
 
+echo "Checking AWS identity..."
+aws sts get-caller-identity
+
+echo "Checking target EC2 instance..."
+aws ec2 describe-instances \
+    --region "$AWS_REGION" \
+    --instance-ids i-0f7e65e0893e0642a \
+    --query 'Reservations[].Instances[].{ID:InstanceId,State:State.Name,Name:Tags[?Key==`Name`]|[0].Value}' \
+    --output table
+
 if [[ ! "$BUILD_NUMBER" =~ ^[A-Za-z0-9._-]+$ ]]; then
     echo "BUILD_NUMBER contains unsupported characters" >&2
     exit 2
