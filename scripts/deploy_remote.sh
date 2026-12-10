@@ -28,12 +28,16 @@ REMOTE_COMMAND="mkdir -p /opt/auditpilot && printf '%s' '$DEPLOY_SCRIPT_B64' | b
 
 echo "Sending deployment command through SSM..."
 
+PARAMETERS_JSON="$(
+    python3 -c 'import json,sys; print(json.dumps({"commands":[sys.argv[1]]}))' "$REMOTE_COMMAND"
+)"
+
 COMMAND_ID="$(
     aws ssm send-command \
         --region "$AWS_REGION" \
         --instance-ids "$INSTANCE_ID" \
         --document-name AWS-RunShellScript \
-        --parameters "commands=$REMOTE_COMMAND" \
+        --parameters "$PARAMETERS_JSON" \
         --query 'Command.CommandId' \
         --output text
 )"
