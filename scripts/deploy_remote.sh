@@ -31,6 +31,9 @@ mapfile -t APP_INSTANCE_IDS < <(
         sed '/^$/d'
 )
 
+echo "Matched EC2 instance count: ${#APP_INSTANCE_IDS[@]}"
+printf 'Matched EC2 instance ID: <%s>\n' "${APP_INSTANCE_IDS[@]}"
+
 if [[ "${#APP_INSTANCE_IDS[@]}" -ne 1 || "${APP_INSTANCE_IDS[0]}" == "None" ]]; then
     echo "Expected exactly one running EC2 instance tagged Name=auditpilot_app" >&2
     exit 1
