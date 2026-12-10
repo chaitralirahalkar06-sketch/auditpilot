@@ -1,3 +1,4 @@
+# Base stage
 FROM python:3.12-slim AS base
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -17,8 +18,9 @@ FROM base AS test
 
 COPY . .
 
-RUN python scripts/make_data.py --output-dir /app/data \
-    && mkdir -p /app/docs /app/auditpilot/.adk \
+RUN python scripts/make_data.py --output-dir /app/data
+
+RUN mkdir -p /app/docs /app/auditpilot/.adk \
     && chown -R appuser:appuser /app
 
 USER appuser
@@ -28,6 +30,8 @@ CMD ["pytest", "-q"]
 
 # Runtime stage
 FROM base AS runtime
+
+ENV ADK_FORCE_LOCAL_STORAGE=1
 
 COPY . .
 
