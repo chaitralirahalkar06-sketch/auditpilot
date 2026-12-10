@@ -26,7 +26,9 @@ COPY . .
 RUN python scripts/make_data.py --output-dir /app/data \
     && rm -f /app/data/ground_truth.csv \
     && mkdir -p /app/docs /app/auditpilot/.adk \
-    && chown -R appuser:appuser /app/data /app/docs /app/auditpilot/.adk
+    && touch /app/audit_trail.jsonl \
+    && chown -R appuser:appuser /app/data /app/docs /app/auditpilot/.adk \
+    && chown appuser:appuser /app/audit_trail.jsonl
 
 USER appuser
 
