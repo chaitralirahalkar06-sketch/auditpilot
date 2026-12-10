@@ -40,7 +40,8 @@ RUN python scripts/make_data.py --output-dir /app/data \
     && mkdir -p /app/docs /app/auditpilot/.adk \
     && touch /app/audit_trail.jsonl \
     && chown -R appuser:appuser /app/data /app/docs /app/auditpilot/.adk \
-    && chown appuser:appuser /app/audit_trail.jsonl
+    && chown appuser:appuser /app/audit_trail.jsonl \
+    && chown appuser:appuser /app
 
 USER appuser
 
