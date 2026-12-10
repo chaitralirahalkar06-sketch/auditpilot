@@ -7,8 +7,10 @@ from typing import Any
 
 import pandas as pd
 from google.adk.agents.llm_agent import LlmAgent
+from google.adk.models import Gemini
 from google.adk.models.base_llm import BaseLlm
 from google.adk.tools import ToolContext
+from google.genai import types
 
 from ..tools.audit_tools import DEFAULT_DATA_DIR
 from ..tools.audit_tools import check_trial_balance as _check_trial_balance
@@ -67,6 +69,7 @@ def load_ledger(tool_context: ToolContext) -> dict[str, Any]:
     stats = result["stats"]
     reasons: list[str] = []
     row_count = int(stats["rows_loaded"])
+
     if row_count != EXPECTED_LEDGER_ROWS:
         reasons.append(
             f"Expected {EXPECTED_LEDGER_ROWS} ledger rows; found {row_count}."
@@ -74,8 +77,11 @@ def load_ledger(tool_context: ToolContext) -> dict[str, Any]:
 
     min_date = stats["min_date"]
     max_date = stats["max_date"]
+
     if min_date is None or max_date is None:
-        reasons.append("Ledger date range could not be verified because it has no rows.")
+        reasons.append(
+            "Ledger date range could not be verified because it has no rows."
+        )
     elif min_date < FISCAL_START or max_date > FISCAL_END:
         reasons.append(
             f"Ledger dates {min_date} through {max_date} fall outside "
@@ -85,6 +91,7 @@ def load_ledger(tool_context: ToolContext) -> dict[str, Any]:
     stats["expected_rows"] = EXPECTED_LEDGER_ROWS
     stats["expected_fiscal_start"] = FISCAL_START
     stats["expected_fiscal_end"] = FISCAL_END
+
     return _record_result(result, tool_context, LOAD_STATUS_KEY, reasons)
 
 
@@ -102,33 +109,49 @@ def check_trial_balance(tool_context: ToolContext) -> dict[str, Any]:
 
     stats = result["stats"]
     reasons: list[str] = []
+
     if not stats["is_balanced"]:
         reasons.append(
             "Trial-balance debits and credits differ by "
             f"INR {stats['difference_inr']}."
         )
+
     account_differences = stats["account_differences"]
+
     if account_differences:
         reasons.append(
             "Ledger does not tie to trial_balance.csv for account(s): "
             + ", ".join(sorted(account_differences))
             + "."
         )
+
     if stats["unknown_accounts"]:
         reasons.append(
             "Trial balance contains account(s) not present in the ledger mapping: "
             + ", ".join(stats["unknown_accounts"])
             + "."
         )
+
     return _record_result(
         result, tool_context, TRIAL_BALANCE_STATUS_KEY, reasons
     )
 
 
 def build_intake_agent(model: str | BaseLlm = MODEL) -> LlmAgent:
-    """Build the intake LlmAgent, optionally with a deterministic test model."""
+    """Build the intake agent with retry handling for temporary API errors."""
+
+    if isinstance(model, str):
+        configured_model = Gemini(
+            model=model,
+            retry_options=types.HttpRetryOptions(
+                attempts=3,
+            ),
+        )
+    else:
+        configured_model = model
+
     return LlmAgent(
-        model=model,
+        model=configured_model,
         name="intake_agent",
         description="Validates AuditPilot ledger intake before audit analysis.",
         instruction=(
