@@ -27,9 +27,6 @@ pipeline {
         }
 
         stage('Resolve ECR image') {
-            when {
-                branch 'main'
-            }
             steps {
                 script {
                     env.AWS_ACCOUNT_ID = sh(
@@ -43,9 +40,6 @@ pipeline {
         }
 
         stage('Build runtime image') {
-            when {
-                branch 'main'
-            }
             steps {
                 sh '''
                     docker build --pull --target runtime \
@@ -56,9 +50,6 @@ pipeline {
         }
 
         stage('Push to ECR') {
-            when {
-                branch 'main'
-            }
             steps {
                 sh '''
                     aws ecr get-login-password --region "$AWS_REGION" |
@@ -70,9 +61,6 @@ pipeline {
         }
 
         stage('Deploy') {
-            when {
-                branch 'main'
-            }
             steps {
                 sh 'bash scripts/deploy_remote.sh'
             }
