@@ -1,4 +1,3 @@
-```bash
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
@@ -97,4 +96,3 @@ docker logs --tail 50 "$CONTAINER_NAME" || true
 
 unset GOOGLE_API_KEY
 exit 1
-```
