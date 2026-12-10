@@ -13,7 +13,7 @@ mapfile -t APP_INSTANCE_IDS < <(
     aws ec2 describe-instances \
         --region "$AWS_REGION" \
         --filters \
-            Name=tag:Name,Values=auditpilot_app \
+            Name=tag:Name,Values=auditpilot_server \
             Name=instance-state-name,Values=running \
         --query 'Reservations[].Instances[].InstanceId' \
         --output text |
